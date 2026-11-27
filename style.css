@@ -967,7 +967,47 @@ footer {
     display: none;
   }
 }
+.me-wrap {
+  position: relative;
+  z-index: 2;
+  width: min(60vw, 700px);
+  margin-top: 5vh;
+  border-radius: 12px;
+  overflow: hidden;
+}
 
+/* Cahaya merah di area foto */
+.me-wrap::before {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 42%, rgba(232, 50, 60, 0.42), transparent 60%);
+  filter: blur(18px);
+}
+
+/* Kabut gelap di bagian bawah foto */
+.me-wrap::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 42%;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(to top, var(--bg) 8%, rgba(7, 7, 10, 0.78) 40%, transparent 100%);
+}
+
+.me {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: contrast(1.1) drop-shadow(0 0 24px rgba(232, 50, 60, 0.35));
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;
