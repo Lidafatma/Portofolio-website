@@ -262,6 +262,10 @@ const DO = {
     };
     a.k = 0.35;
     await fin(an);
+
+    if (el.id === 'ba') {
+      await demoRawRealSlider(a);
+    }
   },
 
   async box(a, t) {
@@ -364,6 +368,51 @@ async function runAgent(a) {
     t.el.classList.add('in');
     done++;
     hud();
+  }
+}
+
+let sliderDemoRan = false;
+
+function setSliderPercent(pct) {
+  const clamped = Math.min(100, Math.max(0, pct));
+  ba.style.setProperty('--p', `${clamped}%`);
+}
+
+async function demoRawRealSlider(a) {
+  if (sliderDemoRan || abort) return;
+  sliderDemoRan = true;
+
+  const r = rc(ba);
+  const startPct = 50;
+  await arrive(a, r.left + r.width * (startPct / 100), r.top + r.height * 0.5, 0.1);
+  if (abort) return;
+
+  for (const targetPct of [22, 78, 50]) {
+    if (abort) break;
+    const fromPct = parseFloat(getComputedStyle(ba).getPropertyValue('--p')) || startPct;
+    const dur = 680;
+    const startTime = performance.now();
+
+    await new Promise((resolve) => {
+      function step(now) {
+        if (abort) return resolve();
+        const t = Math.min(1, (now - startTime) / dur);
+        const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        const curPct = fromPct + (targetPct - fromPct) * ease;
+        setSliderPercent(curPct);
+
+        const rect = rc(ba);
+        a.tx = clX(rect.left + rect.width * (curPct / 100));
+        a.ty = clY(rect.top + rect.height * 0.5);
+        a.k = 0.35;
+
+        if (t < 1) requestAnimationFrame(step);
+        else resolve();
+      }
+      requestAnimationFrame(step);
+    });
+
+    await sleep(140);
   }
 }
 
