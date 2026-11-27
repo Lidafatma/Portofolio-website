@@ -1,4 +1,4 @@
-const NAME = ['NAMA', 'KAMU'];
+const NAME = ['NODELAB', 'DEV'];
 
 const $ = (id) => document.getElementById(id);
 const QA = (s) => [...document.querySelectorAll(s)];
