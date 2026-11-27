@@ -1,51 +1,59 @@
-const NAME = ['NODELAB', 'DEV'];
+/* ================= KONFIGURASI & UTILITAS ================= */
+const NAME = ['NAMA', 'KAMU'];
 
 const $ = (id) => document.getElementById(id);
-const QA = (s) => [...document.querySelectorAll(s)];
-const rc = (e) => e.getBoundingClientRect();
-const R = (a, b) => a + Math.random() * (b - a);
+const QA = (selector) => [...document.querySelectorAll(selector)];
+const rc = (el) => el.getBoundingClientRect();
+const R = (min, max) => min + Math.random() * (max - min);
 
-QA('.n1').forEach((e) => { e.textContent = NAME[0]; });
-QA('.n2').forEach((e) => { e.textContent = NAME[1]; });
+// Set nama dinamis
+QA('.n1').forEach((el) => (el.textContent = NAME[0]));
+QA('.n2').forEach((el) => (el.textContent = NAME[1]));
 
-/* Filter karya */
-QA('#tabs button').forEach((b) => {
-  b.onclick = () => {
-    QA('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
-    QA('.pc').forEach((c) => {
-      c.classList.toggle('hide', b.dataset.f !== 'all' && c.dataset.c !== b.dataset.f);
+/* ================= INTERAKSI UI (TABS & SLIDER) ================= */
+// Filter tab karya
+QA('#tabs button').forEach((btn) => {
+  btn.onclick = () => {
+    QA('#tabs button').forEach((x) => x.classList.toggle('on', x === btn));
+    QA('.pc').forEach((card) => {
+      const isHidden = btn.dataset.f !== 'all' && card.dataset.c !== btn.dataset.f;
+      card.classList.toggle('hide', isHidden);
     });
   };
 });
 
-/* Slider raw / real */
+// Before/After Slider (RAW vs REAL)
 const ba = $('ba');
-const setP = (e) => {
+const setSliderPos = (e) => {
   const r = rc(ba);
   const pct = Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100));
-  ba.style.setProperty('--p', `${pct}%`);
+  ba.style.setProperty('--p', pct + '%');
 };
 
 ba.addEventListener('pointerdown', (e) => {
   ba.setPointerCapture(e.pointerId);
-  setP(e);
-  ba.onpointermove = setP;
+  setSliderPos(e);
+  ba.onpointermove = setSliderPos;
 });
-ba.onpointerup = () => { ba.onpointermove = null; };
+ba.addEventListener('pointerup', () => (ba.onpointermove = null));
 
-/* ====== AI AGENTS ====== */
+/* ================= SISTEM AI CURSOR AGENTS ================= */
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const root = document.documentElement;
+
 let building = !still;
 let abort = false;
 let mode = 'orbit';
 let T = 0;
+let lastT = 0;
 let done = 0;
 let boot = null;
+let cam = false;
 const t0 = performance.now();
 
 const sleep = (ms) => new Promise((r) => (abort ? r() : setTimeout(r, ms)));
 
+// Kumpulkan elemen yang akan dianimasikan
 const tasks = QA('[data-a]').map((el) => ({
   el,
   type: el.dataset.a,
@@ -54,13 +62,14 @@ const tasks = QA('[data-a]').map((el) => ({
 }));
 
 tasks.forEach((t) => {
-  const p = t.el.parentElement.closest('[data-a]');
-  t.par = p ? tasks.find((x) => x.el === p) : null;
+  const parentEl = t.el.parentElement.closest('[data-a]');
+  t.par = parentEl ? tasks.find((x) => x.el === parentEl) : null;
 });
 
-const mob = innerWidth < 800;
-const N = mob ? 10 : 14;
-const ROLES = mob
+// Konfigurasi agen kursor
+const isMobile = innerWidth < 800;
+const N = isMobile ? 10 : 14;
+const ROLES = isMobile
   ? ['text', 'text', 'text', 'box', 'box', 'line', 'scale', 'scale', 'pop', 'pop']
   : ['text', 'text', 'text', 'text', 'box', 'box', 'box', 'line', 'line', 'scale', 'scale', 'scale', 'pop', 'pop'];
 
@@ -81,15 +90,14 @@ const ags = still
   : Array.from({ length: N }, (_, i) => {
       const el = document.createElement('div');
       const sel = document.createElement('div');
-      const c = cols[i % cols.length];
+      const color = cols[i % cols.length];
 
       el.className = 'cur';
-      el.style.setProperty('--cc', c);
+      el.style.setProperty('--cc', color);
       el.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 2l7 19 3-8 8-3z"/></svg>';
       $('cursors').appendChild(el);
 
       sel.className = 'asel';
-      sel.style.setProperty('--cc', c);
       document.body.appendChild(sel);
 
       const x = R(0, innerWidth);
@@ -101,14 +109,18 @@ const ags = still
         role: ROLES[i],
         x,
         y,
+        vx: 0,
+        vy: 0,
         tx: x,
         ty: y,
         r: 0,
         tr: 0,
-        k: 0.1,
+        rate: 6,
+        ry: 0.85,
         next: 0,
-        idle: 0,
         follow: null,
+        drag: null,
+        sr: null,
         task: null,
         selOn: false,
       };
@@ -116,18 +128,25 @@ const ags = still
 
 function wander(a) {
   a.tx = R(20, innerWidth - 30);
-  a.ty = R(70, innerHeight - 40);
-  a.k = 0.05;
-  a.tr = R(-25, 25);
+  a.ty = R(80, innerHeight - 50);
+  a.rate = 2.4;
+  a.ry = 0.85;
+  a.tr = R(-20, 20);
 }
 
+// Loop fisika & rendering per-frame
 function tick(ms) {
   T = ms / 1000;
+  const dt = Math.min(0.033, T - lastT || 0.016);
+  lastT = T;
   const W = innerWidth;
   const H = innerHeight;
   const m = Math.min(W, H);
 
   ags.forEach((a, i) => {
+    let wx = a.rate;
+    let wy = a.rate * a.ry;
+
     if (mode === 'orbit') {
       const ring = i % 3;
       const dir = ring === 1 ? -1 : 1;
@@ -136,84 +155,139 @@ function tick(ms) {
       a.tx = W / 2 + Math.cos(an) * rad * 1.3;
       a.ty = H * 0.46 + Math.sin(an) * rad;
       a.tr = an * 57.3 + (dir > 0 ? 225 : 45);
-      a.k = 0.1;
+      wx = wy = 9;
     } else if (a.follow) {
       const p = a.follow();
       a.tx = clX(p[0]);
       a.ty = clY(p[1]);
       a.tr = 0;
-    } else if (mode === 'idle' && T > a.next) {
+    } else if (!a.task && T > a.next) {
       wander(a);
-      a.next = T + R(1.2, 3.5);
+      a.next = T + R(1.8, 3.6);
     }
 
-    a.x += (a.tx - a.x) * a.k;
-    a.y += (a.ty - a.y) * a.k;
-    a.r += (((a.tr - a.r + 540) % 360) - 180) * 0.15;
+    // Gerak pegas (critically damped)
+    a.vx += ((a.tx - a.x) * wx * wx - 2 * wx * a.vx) * dt;
+    a.vy += ((a.ty - a.y) * wy * wy - 2 * wy * a.vy) * dt;
+    a.x += a.vx * dt;
+    a.y += a.vy * dt;
+    a.r += (((a.tr - a.r + 540) % 360) - 180) * (1 - Math.exp(-10 * dt));
+
     a.el.style.transform = `translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px) rotate(${a.r.toFixed(1)}deg)`;
 
+    const s = a.sel.style;
     if (a.selOn && a.task) {
-      const r = rc(a.task.el);
-      const s = a.sel.style;
+      let q;
+      if (a.drag) {
+        q = a.drag();
+      } else {
+        const r = rc(a.task.el);
+        q = { l: r.left - 5, t: r.top - 5, w: r.width + 10, h: r.height + 10 };
+      }
+
+      if (!a.sr || a.drag) {
+        a.sr = Object.assign({}, q);
+      } else {
+        const f = 1 - Math.exp(-18 * dt);
+        for (const k in q) a.sr[k] += (q[k] - a.sr[k]) * f;
+      }
+
       s.opacity = 1;
-      s.left = `${r.left - 5}px`;
-      s.top = `${r.top - 5}px`;
-      s.width = `${r.width + 10}px`;
-      s.height = `${r.height + 10}px`;
+      s.left = a.sr.l + 'px';
+      s.top = a.sr.t + 'px';
+      s.width = a.sr.w + 'px';
+      s.height = a.sr.h + 'px';
+      a.sel.dataset.s = `${Math.round(a.sr.w)} × ${Math.round(a.sr.h)}`;
     } else {
-      a.sel.style.opacity = 0;
+      s.opacity = 0;
+      a.sr = null;
     }
   });
 
   requestAnimationFrame(tick);
 }
 
-const arrive = (a, x, y, k) => {
+/* ================= AKSI MASING-MASING TIPE ELEMEN ================= */
+const arrive = (a, x, y, rate) => {
   a.tx = clX(x);
   a.ty = clY(y);
-  a.k = k || 0.13;
+  a.rate = rate || 6;
+  a.ry = 0.85;
   a.tr = 0;
+
   return new Promise((r) => {
     const s = performance.now();
-    (function w() {
-      if (abort || Math.hypot(a.x - a.tx, a.y - a.ty) < 14 || performance.now() - s > 1800) {
-        r();
-      } else {
-        requestAnimationFrame(w);
-      }
+    (function wait() {
+      const closeEnough = Math.hypot(a.x - a.tx, a.y - a.ty) < 14 && Math.hypot(a.vx, a.vy) < 140;
+      if (abort || closeEnough || performance.now() - s > 2600) r();
+      else requestAnimationFrame(wait);
     })();
   });
 };
 
+const track = (a, fn, rate) => {
+  a.ry = 1;
+  a.rate = Math.min(rate || 18, 22);
+  a.follow = fn;
+};
+
 const prog = (an) => an.effect.getComputedTiming().progress || 0;
 const fin = (an) => an.finished.catch(() => {});
+const ez = (x) => 1 - Math.pow(1 - x, 3);
+
+async function marq(a, t, d, reveal) {
+  const el = t.el;
+  const b = rc(el);
+  await arrive(a, b.left, b.top);
+  a.selOn = true;
+
+  const s = performance.now();
+  const q = () => ez(Math.min((performance.now() - s) / d, 1));
+
+  a.drag = () => {
+    const p = q();
+    return {
+      l: b.left,
+      t: b.top,
+      w: Math.max(b.width * p, 2),
+      h: Math.max(b.height * p, 2),
+    };
+  };
+
+  track(a, () => {
+    const p = q();
+    return [b.left + b.width * p, b.top + b.height * p];
+  }, 20);
+
+  await sleep(d);
+  a.follow = null;
+  a.drag = null;
+  el.classList.add('in');
+  await fin(reveal(el));
+  await sleep(50);
+}
+
+const rvBox = (el) =>
+  el.animate(
+    [{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }],
+    { duration: 320, easing: 'ease-out' }
+  );
+
+const rvTxt = (el) =>
+  el.animate(
+    [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
+    { duration: 320, easing: 'ease-out' }
+  );
 
 const DO = {
-  async text(a, t) {
-    const el = t.el;
-    const b = rc(el);
-    const tall = b.height > 70;
-    await arrive(a, b.left + 6, b.top + b.height * 0.5);
-    el.classList.add('in');
-    a.selOn = true;
+  text: (a, t) => {
+    const b = rc(t.el);
+    return marq(a, t, Math.min(600, Math.max(330, (b.width + b.height) * 0.5)), rvTxt);
+  },
 
-    const d = tall ? 1200 : Math.min(1100, Math.max(520, b.width * 2));
-    const an = el.animate(
-      tall
-        ? [{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0)' }]
-        : [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0)' }],
-      { duration: d, easing: 'linear' }
-    );
-
-    a.follow = () => {
-      const p = prog(an);
-      const r = rc(el);
-      return tall
-        ? [r.left + r.width * (0.1 + 0.7 * ((p * 6) % 1)), r.top + r.height * p]
-        : [r.left + r.width * p, r.top + r.height * 0.55];
-    };
-    a.k = 0.4;
-    await fin(an);
+  box: (a, t) => {
+    const b = rc(t.el);
+    return marq(a, t, Math.min(780, Math.max(420, (b.width + b.height) * 0.9)), rvBox);
   },
 
   async big(a, t) {
@@ -224,69 +298,90 @@ const DO = {
 
     const ox = b.left + b.width * o[0];
     const oy = b.top + b.height * o[1];
+
     await arrive(a, ox + (b.right - ox) * 0.3, oy + (b.bottom - oy) * 0.3);
     el.classList.add('in');
     a.selOn = true;
 
     const an = el.animate([{ transform: 'scale(.3)' }, { transform: 'none' }], {
-      duration: 1100,
-      easing: 'cubic-bezier(.3,.9,.3,1)',
+      duration: 1200,
+      easing: 'cubic-bezier(.45,0,.2,1)',
     });
 
-    a.follow = () => {
+    track(a, () => {
       const r = rc(el);
       return [r.right, r.bottom];
-    };
-    a.k = 0.35;
+    }, 16);
+
     await fin(an);
     if (el.classList.contains('big')) $('home').classList.add('glow');
+    await sleep(100);
   },
 
   async img(a, t) {
     const el = t.el;
-    const b = rc(el);
     el.style.transformOrigin = '50% 50%';
-    await arrive(a, b.left + b.width * 0.5, b.top + b.height * 0.5, 0.12);
+    const sx = (Math.random() < 0.5 ? -1 : 1) * R(16, 26);
+    const start = `translate(${sx}vw,${R(5, 12)}vh) rotate(${R(-10, 10)}deg) scale(.55)`;
+
+    el.style.transform = start;
     el.classList.add('in');
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380 });
+
+    const r0 = rc(el);
+    const gx = R(0.35, 0.65);
+    const gy = R(0.35, 0.6);
+
+    await arrive(a, r0.left + r0.width * gx, r0.top + r0.height * gy, 6.5);
     a.selOn = true;
+    await sleep(160);
 
-    const sx = (Math.random() < 0.5 ? -1 : 1) * R(25, 45);
-    const an = el.animate(
-      [{ transform: `translate(${sx}vw,${R(4, 14)}vh) rotate(${R(-14, 14)}deg) scale(.45)` }, { transform: 'none' }],
-      { duration: 1500, easing: 'cubic-bezier(.25,.9,.3,1)' }
-    );
+    const an = el.animate([{ transform: start }, { transform: 'none' }], {
+      duration: 1600,
+      easing: 'cubic-bezier(.45,0,.2,1)',
+      fill: 'forwards',
+    });
 
-    a.follow = () => {
+    track(a, () => {
       const r = rc(el);
-      return [r.right, r.bottom];
-    };
-    a.k = 0.35;
-    await fin(an);
+      return [r.left + r.width * gx, r.top + r.height * gy];
+    }, 22);
 
+    await fin(an);
+    el.style.transform = '';
+    an.cancel();
+
+    // Demo geser slider otomatis saat elemen #ba selesai dibuat
     if (el.id === 'ba') {
-      await demoRawRealSlider(a);
-    }
-  },
-
-  async box(a, t) {
-    const el = t.el;
-    const b = rc(el);
-    await arrive(a, b.left, b.top);
-    el.classList.add('in');
-    a.selOn = true;
-
-    const an = el.animate(
-      [{ clipPath: 'inset(0 100% 100% 0 round 8px)' }, { clipPath: 'inset(0 0 0 0 round 8px)' }],
-      { duration: 900, easing: 'cubic-bezier(.3,.7,.2,1)' }
-    );
-
-    a.follow = () => {
-      const q = prog(an);
+      const set = (p) => el.style.setProperty('--p', p + '%');
       const r = rc(el);
-      return [r.left + r.width * q, r.top + r.height * q];
-    };
-    a.k = 0.4;
-    await fin(an);
+      let cur = 50;
+
+      await arrive(a, r.left + r.width * 0.5, r.top + r.height * 0.5, 7);
+      track(a, () => {
+        const rr = rc(el);
+        return [rr.left + (rr.width * cur) / 100, rr.top + rr.height * 0.5];
+      }, 20);
+
+      const pts = [50, 18, 82, 50];
+      const s = performance.now();
+      const D = 2600;
+
+      await new Promise((res) => {
+        (function f() {
+          const u = Math.min((performance.now() - s) / D, 1);
+          const sg = u * 3;
+          const i = Math.min(2, Math.floor(sg));
+          const g = sg - i;
+          const e = g < 0.5 ? 2 * g * g : 1 - Math.pow(-2 * g + 2, 2) / 2;
+          cur = pts[i] + (pts[i + 1] - pts[i]) * e;
+          set(cur);
+          if (u < 1 && !abort) requestAnimationFrame(f);
+          else res();
+        })();
+      });
+    }
+    await sleep(100);
   },
 
   async line(a, t) {
@@ -294,143 +389,127 @@ const DO = {
     const v = el.dataset.v;
     const b = rc(el);
     el.style.transformOrigin = v ? '50% 0' : '0 50%';
-    await arrive(a, b.left, b.top, 0.14);
-    el.classList.add('in');
+
+    await arrive(a, b.left, b.top);
+    el.classList.add('in', 'hl');
 
     const len = v ? b.height : b.width;
-    const an = el.animate([{ transform: v ? 'scaleY(0)' : 'scaleX(0)' }, { transform: 'none' }], {
-      duration: Math.min(1200, Math.max(500, len * 1.3)),
-      easing: 'cubic-bezier(.5,0,.2,1)',
-    });
+    const an = el.animate(
+      [{ transform: v ? 'scaleY(0)' : 'scaleX(0)' }, { transform: 'none' }],
+      { duration: Math.min(1000, Math.max(450, len)), easing: 'cubic-bezier(.45,0,.2,1)' }
+    );
 
-    a.follow = () => {
+    track(a, () => {
       const p = prog(an);
       return [b.left + (v ? 0 : b.width * p), b.top + (v ? b.height * p : 0)];
-    };
-    a.k = 0.4;
+    }, 18);
+
     await fin(an);
+    el.classList.remove('hl');
   },
 
   async pop(a, t) {
     const el = t.el;
     const b = rc(el);
-    await arrive(a, b.left + b.width / 2, b.top + b.height / 2, 0.15);
+    await arrive(a, b.left + b.width / 2, b.top + b.height / 2, 6.5);
     el.classList.add('in');
+    a.selOn = true;
+
     await fin(
-      el.animate([{ transform: 'scale(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], {
-        duration: 420,
-        easing: 'cubic-bezier(.3,1.6,.5,1)',
-      })
+      el.animate(
+        [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+        { duration: 380, easing: 'cubic-bezier(.3,1.6,.5,1)' }
+      )
     );
-    await sleep(120);
+    await sleep(60);
   },
 };
 
+/* ================= DISPATCHER & KONTROL ALUR ================= */
 const visible = (t) => {
   const r = rc(t.el);
-  return r.top < innerHeight - 30 && r.bottom > 8;
+  return r.top < innerHeight - 20 && r.bottom > 8;
 };
-
-function claim(a) {
-  const any = a.idle > 1.8;
-  const ok = TYPES[a.role];
-  const t = tasks.find(
-    (item) => item.s === 'todo' && (any || ok.includes(item.type)) && (!item.par || item.par.s === 'done') && visible(item)
-  );
-  if (t) t.s = 'doing';
-  return t;
-}
 
 function hud() {
   $('hL').textContent = `${done} / ${tasks.length} layers`;
-  $('hBar').style.width = `${(done / tasks.length) * 100}%`;
+  $('hBar').style.width = (done / tasks.length) * 100 + '%';
 }
 
-async function runAgent(a) {
-  await sleep(R(0, 1400));
-  while (!abort) {
-    const t = claim(a);
-    if (!t) {
-      wander(a);
-      await sleep(R(500, 1100));
-      a.idle += 0.8;
-      continue;
-    }
-    a.idle = 0;
-    a.task = t;
+function scrollTween(y, d, end) {
+  const s = scrollY;
+  const dy = y - s;
+  root.style.scrollBehavior = 'auto';
+  const t = performance.now();
+
+  (function f() {
+    const p = Math.min((performance.now() - t) / d, 1);
+    const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+    scrollTo(0, s + dy * e);
+    if (p < 1) requestAnimationFrame(f);
+    else if (end) root.style.scrollBehavior = '';
+  })();
+}
+
+function start(a, t) {
+  t.s = 'doing';
+  a.task = t;
+
+  (async () => {
     try {
       await (DO[t.type] || DO.pop)(a, t);
-    } catch (_) {}
+    } catch (e) {}
+
     a.follow = null;
+    a.drag = null;
     a.selOn = false;
     a.task = null;
     t.s = 'done';
     t.el.classList.add('in');
     done++;
     hud();
-  }
+    a.next = T + R(0.4, 1.2);
+    wander(a);
+  })();
 }
 
-let sliderDemoRan = false;
-
-function setSliderPercent(pct) {
-  const clamped = Math.min(100, Math.max(0, pct));
-  ba.style.setProperty('--p', `${clamped}%`);
-}
-
-async function demoRawRealSlider(a) {
-  if (sliderDemoRan || abort) return;
-  sliderDemoRan = true;
-
-  const r = rc(ba);
-  const startPct = 50;
-  await arrive(a, r.left + r.width * (startPct / 100), r.top + r.height * 0.5, 0.1);
-  if (abort) return;
-
-  for (const targetPct of [22, 78, 50]) {
-    if (abort) break;
-    const fromPct = parseFloat(getComputedStyle(ba).getPropertyValue('--p')) || startPct;
-    const dur = 680;
-    const startTime = performance.now();
-
-    await new Promise((resolve) => {
-      function step(now) {
-        if (abort) return resolve();
-        const t = Math.min(1, (now - startTime) / dur);
-        const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-        const curPct = fromPct + (targetPct - fromPct) * ease;
-        setSliderPercent(curPct);
-
-        const rect = rc(ba);
-        a.tx = clX(rect.left + rect.width * (curPct / 100));
-        a.ty = clY(rect.top + rect.height * 0.5);
-        a.k = 0.35;
-
-        if (t < 1) requestAnimationFrame(step);
-        else resolve();
-      }
-      requestAnimationFrame(step);
-    });
-
-    await sleep(140);
-  }
-}
-
-let cam = false;
-function camera() {
-  if (abort || cam || mode === 'orbit') return;
+function dispatch() {
+  if (abort || mode !== 'agents' || cam) return;
   if (tasks.every((t) => t.s === 'done')) {
     finish();
     return;
   }
-  if (tasks.some((t) => t.s === 'doing')) return;
-  if (tasks.some((t) => t.s === 'todo' && (!t.par || t.par.s === 'done') && visible(t))) return;
 
-  const n = tasks.find((t) => t.s === 'todo');
-  if (!n) return;
-  cam = true;
-  scrollTo({ top: Math.max(0, rc(n.el).top + scrollY - innerHeight * 0.28), behavior: 'smooth' });
-  setTimeout(() => { cam = false; }, 1000);
+  // Ambil semua elemen siap kerja yang terlihat di viewport
+  const ready = tasks.filter((t) => t.s === 'todo' && (!t.par || t.par.s === 'done') && visible(t));
+  const doing = tasks.filter((t) => t.s === 'doing').length;
+
+  // Scroll ke section berikutnya jika area layar saat ini selesai
+  if (ready.length === 0) {
+    const nx = tasks.find((t) => t.s === 'todo');
+    if (nx && doing === 0) {
+      cam = true;
+      const y = Math.max(0, rc(nx.el).top + scrollY - innerHeight * 0.2);
+      const d = Math.min(900, Math.max(550, Math.abs(y - scrollY) * 0.7));
+      scrollTween(y, d);
+      setTimeout(() => (cam = false), d + 60);
+    }
+    return;
+  }
+
+  // Bagikan tugas ke semua kursor bebas secara serentak
+  let free = ags.filter((a) => !a.task);
+  for (const t of ready) {
+    if (!free.length) break;
+    const b = rc(t.el);
+
+    free.sort((p, q) => Math.hypot(p.x - b.left, p.y - b.top) - Math.hypot(q.x - b.left, q.y - b.top));
+    let idx = free.findIndex((x) => TYPES[x.role].includes(t.type));
+    if (idx === -1) idx = 0;
+
+    const a = free.splice(idx, 1)[0];
+    start(a, t);
+  }
 }
 
 function finish() {
@@ -441,12 +520,19 @@ function finish() {
 
   try {
     document.getAnimations().forEach((x) => x.finish());
-  } catch (_) {}
+  } catch (e) {}
 
-  tasks.forEach((t) => t.el.classList.add('in'));
+  tasks.forEach((t) => {
+    t.el.classList.add('in');
+    t.el.classList.remove('hl');
+    if (t.type === 'img') t.el.style.transform = '';
+  });
+
   ags.forEach((a) => {
     a.follow = null;
+    a.drag = null;
     a.selOn = false;
+    a.task = null;
     a.sel.style.opacity = 0;
   });
 
@@ -458,7 +544,8 @@ function finish() {
   $('hBar').parentNode.style.display = 'none';
   $('hBtn').textContent = 'Replay';
   $('hBtn').onclick = () => location.reload();
-  scrollTo({ top: 0, behavior: 'smooth' });
+
+  scrollTween(0, 1200, true);
 }
 
 async function run() {
@@ -476,11 +563,11 @@ async function run() {
 
   mode = 'agents';
   ags.forEach(wander);
-  ags.forEach(runAgent);
-  setInterval(camera, 300);
-  setTimeout(finish, 120000);
+  setInterval(dispatch, 35);
+  setTimeout(finish, 150000);
 }
 
+// Jalankan aplikasi
 if (still) {
   root.classList.remove('building');
   $('hud').remove();
