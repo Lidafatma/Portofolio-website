@@ -1,3 +1,4 @@
+/* ================= VARIABLES & RESET ================= */
 :root {
   --bg: #07070a;
   --fg: #f4f1ee;
@@ -25,6 +26,12 @@ html {
 
 html.building {
   overflow: hidden;
+  scroll-behavior: auto;
+}
+
+html.building .ch:not(.on),
+html.building [data-a]:not(.in) {
+  opacity: 0;
 }
 
 body {
@@ -39,15 +46,18 @@ a {
   text-decoration: none;
 }
 
-html.building [data-a]:not(.in) {
-  opacity: 0;
-}
-
 section {
   padding: 90px 6vw;
   position: relative;
 }
 
+p {
+  color: #c9c5c0;
+  line-height: 1.7;
+  font-size: 14px;
+}
+
+/* ================= TYPOGRAPHY & HELPERS ================= */
 .ey {
   font-size: 11px;
   letter-spacing: 0.16em;
@@ -71,13 +81,13 @@ section {
   color: var(--pink);
 }
 
-p {
-  color: #c9c5c0;
-  line-height: 1.7;
-  font-size: 14px;
+.ln {
+  display: block;
+  height: 1px;
+  background: var(--line);
 }
 
-/* Navbar */
+/* ================= NAVIGATION ================= */
 nav {
   position: fixed;
   top: 0;
@@ -123,7 +133,7 @@ nav ul a:hover {
   border-radius: 99px;
 }
 
-/* Hero */
+/* ================= HERO SECTION ================= */
 .hero {
   position: relative;
   min-height: 100svh;
@@ -285,7 +295,7 @@ html:not(.building) .hero::before {
   margin-top: 2px;
 }
 
-/* Karya & Klien */
+/* ================= KARYA SECTION ================= */
 .tabs {
   display: flex;
   flex-wrap: wrap;
@@ -320,13 +330,12 @@ html:not(.building) .hero::before {
 }
 
 .th {
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16/10;
   border-radius: 8px;
   position: relative;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 72% 28%, rgba(255, 255, 255, 0.2), transparent 45%),
-    linear-gradient(135deg, var(--c1), var(--c2));
+  background: radial-gradient(circle at 72% 28%, rgba(255, 255, 255, 0.2), transparent 45%),
+              linear-gradient(135deg, var(--c1), var(--c2));
   transition: transform 0.4s;
 }
 
@@ -367,7 +376,7 @@ html:not(.building) .hero::before {
   font-size: 14px;
 }
 
-.pr span {
+.pr div > span {
   display: block;
   font-size: 12px;
   color: var(--mute);
@@ -393,11 +402,11 @@ html:not(.building) .hero::before {
   color: var(--pink);
 }
 
-.clients span:nth-child(3n + 1) {
+.clients span:nth-child(3n+1) {
   color: #d8d3cd;
 }
 
-/* Awards & Raw/Real Slider */
+/* ================= AWARDS & RAW/REAL ================= */
 .aw {
   display: grid;
   grid-template-columns: 1fr 1.2fr;
@@ -455,15 +464,9 @@ html:not(.building) .hero::before {
   color: var(--pink);
 }
 
-.ln {
-  display: block;
-  height: 1px;
-  background: var(--line);
-}
-
 .ba {
   position: relative;
-  aspect-ratio: 21 / 9;
+  aspect-ratio: 21/9;
   min-height: 200px;
   border-radius: 8px;
   overflow: hidden;
@@ -487,13 +490,7 @@ html:not(.building) .hero::before {
   right: 0;
   bottom: 0;
   height: 60%;
-  background: repeating-linear-gradient(
-    90deg,
-    #04080d 0 34px,
-    #0a1824 34px 46px,
-    #04080d 46px 96px,
-    #0b2231 96px 104px
-  );
+  background: repeating-linear-gradient(90deg, #04080d 0 34px, #0a1824 34px 46px, #04080d 46px 96px, #0b2231 96px 104px);
   -webkit-mask: linear-gradient(0deg, #000 40%, transparent);
   mask: linear-gradient(0deg, #000 40%, transparent);
 }
@@ -539,15 +536,10 @@ html:not(.building) .hero::before {
   border-radius: 4px;
 }
 
-.t1 {
-  left: 12px;
-}
+.t1 { left: 12px; }
+.t2 { right: 12px; }
 
-.t2 {
-  right: 12px;
-}
-
-/* Tentang */
+/* ================= TENTANG & PERJALANAN ================= */
 .bh {
   display: grid;
   grid-template-columns: 1fr 1.3fr 0.9fr;
@@ -689,7 +681,6 @@ html:not(.building) .hero::before {
   width: fit-content;
 }
 
-/* Perjalanan & Kontak */
 .jr {
   display: grid;
   grid-template-columns: 1.5fr 1fr;
@@ -718,6 +709,7 @@ html:not(.building) .hero::before {
   font-size: 14px;
 }
 
+/* ================= KONTAK & FOOTER ================= */
 .ct {
   display: grid;
   grid-template-columns: 1.1fr 1fr 1fr;
@@ -755,12 +747,11 @@ html:not(.building) .hero::before {
 
 .mk {
   position: relative;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 4/3;
   border-radius: 8px;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 70% 70%, rgba(232, 50, 60, 0.4), transparent 55%),
-    linear-gradient(135deg, #14141c, #0a0a10);
+  background: radial-gradient(circle at 70% 70%, rgba(232, 50, 60, 0.4), transparent 55%),
+              linear-gradient(135deg, #14141c, #0a0a10);
   border: 1px solid var(--line);
   padding: 22px;
 }
@@ -800,7 +791,7 @@ footer {
   margin: 0 auto;
 }
 
-/* AI Agents & HUD */
+/* ================= AI CURSOR AGENTS & HUD ================= */
 .cursors {
   position: fixed;
   inset: 0;
@@ -832,14 +823,35 @@ footer {
   position: fixed;
   z-index: 45;
   pointer-events: none;
-  border: 1.5px solid var(--cc);
+  border: 1.5px solid #3b82f6;
   opacity: 0;
   transition: opacity 0.2s;
   background:
     linear-gradient(#fff, #fff) 0 0 / 6px 6px no-repeat,
     linear-gradient(#fff, #fff) 100% 0 / 6px 6px no-repeat,
     linear-gradient(#fff, #fff) 0 100% / 6px 6px no-repeat,
-    linear-gradient(#fff, #fff) 100% 100% / 6px 6px no-repeat;
+    linear-gradient(#fff, #fff) 100% 100% / 6px 6px no-repeat rgba(59, 130, 246, 0.08);
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.25), 0 0 18px rgba(59, 130, 246, 0.25);
+}
+
+.asel::after {
+  content: attr(data-s);
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  margin-top: 7px;
+  background: #3b82f6;
+  color: #fff;
+  font: 600 10px Inter, sans-serif;
+  padding: 2px 7px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.hl {
+  background: #3b82f6 !important;
+  box-shadow: 0 0 10px #3b82f6;
 }
 
 .boot {
@@ -904,7 +916,7 @@ footer {
   cursor: pointer;
 }
 
-/* Responsif & Aksesibilitas */
+/* ================= RESPONSIVE & ACCESSIBILITY ================= */
 @media (max-width: 800px) {
   nav ul {
     display: none;
@@ -1008,6 +1020,7 @@ footer {
   height: auto;
   filter: contrast(1.1) drop-shadow(0 0 24px rgba(232, 50, 60, 0.35));
 }
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;
